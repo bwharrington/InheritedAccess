@@ -8,15 +8,18 @@ namespace InheritedAccess
         public string Name;
         public Entity? Parent;
 
-        readonly HashSet<Guid> _allowedUsers; 
+        readonly Dictionary<Guid, AccessGrant> _allowedUsers;
+
+        public bool RollUp;
 
 
-        public Entity(string name, Entity? entity = null)
+        public Entity(string name, bool rollUp = false, Entity? entity = null)
         {
             Id = Guid.NewGuid();
             Name = name;
             Parent = entity ?? null;
-            _allowedUsers = [];
+            RollUp = rollUp;
+            _allowedUsers = new Dictionary<Guid, AccessGrant>();
         }
 
         public Entity? GetParent()
@@ -34,24 +37,31 @@ namespace InheritedAccess
             return Name;
         }
 
-        public void AddUsers(IEnumerable<Guid> userIds)
+        public void AddUserGrant(Guid userId, AccessGrant grant)
         {
-             _allowedUsers.UnionWith(userIds);
+            _allowedUsers[userId] = grant; //Replaces any existing grant for the user
         }
 
         public bool CanAccess(Guid userId)
         {
-            return _allowedUsers.Contains(userId);
+            return _allowedUsers.ContainsKey(userId);
         }
 
         public bool ResolveInheritedAccessIterative(Guid userId)
         {
+            //The user has access to the current node or any of its parents up the chain if they have a grant at any level.
+            //Stop if rollUp is false at the current node
             var current = this;
             while(current != null)
             {
-                if(current._allowedUsers.Contains(userId))
+                if(current._allowedUsers.ContainsKey(userId))
                 {
                     return true;
+                }
+
+                if (!current.RollUp)
+                {
+                    break;
                 }
 
                 current = current.Parent;
@@ -62,17 +72,19 @@ namespace InheritedAccess
 
         public bool ResolveInheritedAccessRecursive(Guid userId)
         {
-            if(_allowedUsers.Contains(userId))
+            //The user has access to the current node or any of its parents up the chain if they have a grant at any level.
+            //Stop if rollUp is false at the current node
+            if (_allowedUsers.ContainsKey(userId))
             {
                 return true;
             }
 
-            if(Parent != null)
+            if (!RollUp || Parent == null)
             {
-                return Parent.ResolveInheritedAccessRecursive(userId);
+                return false;
             }
 
-            return false;
+            return Parent.ResolveInheritedAccessRecursive(userId);        
         }
 
     }
