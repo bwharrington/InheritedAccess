@@ -49,8 +49,6 @@ namespace InheritedAccess
 
         public bool ResolveInheritedAccessIterative(Guid userId)
         {
-            //The user has access to the current node or any of its parents up the chain if they have a grant at any level.
-            //Stop if rollUp is false at the current node
             var current = this;
             while(current != null)
             {
@@ -58,7 +56,7 @@ namespace InheritedAccess
                 {
                     return true;
                 }
-
+                //Stop if rollUp is false at the current node
                 if (!current.RollUp)
                 {
                     break;
@@ -72,13 +70,12 @@ namespace InheritedAccess
 
         public bool ResolveInheritedAccessRecursive(Guid userId)
         {
-            //The user has access to the current node or any of its parents up the chain if they have a grant at any level.
-            //Stop if rollUp is false at the current node
             if (_allowedUsers.ContainsKey(userId))
             {
                 return true;
             }
 
+            //Stop if rollUp is false at the current node
             if (!RollUp || Parent == null)
             {
                 return false;
