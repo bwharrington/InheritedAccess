@@ -9,7 +9,6 @@ namespace InheritedAccess
         public Entity? Parent;
 
         readonly Dictionary<Guid, AccessGrant> _allowedUsers;
-        readonly Dictionary<string, Entity> _children;
 
         public bool RollUp;
 
@@ -21,7 +20,6 @@ namespace InheritedAccess
             Parent = entity ?? null;
             RollUp = rollUp;
             _allowedUsers = new Dictionary<Guid, AccessGrant>();
-            _children = new Dictionary<string, Entity>();
         }
 
         public Entity? GetParent()
@@ -42,18 +40,6 @@ namespace InheritedAccess
         public void AddUserGrant(Guid userId, AccessGrant grant)
         {
             _allowedUsers[userId] = grant; //Replaces any existing grant for the user
-        }
-
-        public Entity GetOrAddChild(string name)
-        {
-            if (_children.TryGetValue(name, out var existing))
-            {
-                return existing;
-            }
-
-            var child = new Entity(name, false, this);
-            _children[name] = child;
-            return child;
         }
 
         public bool CanAccess(Guid userId)

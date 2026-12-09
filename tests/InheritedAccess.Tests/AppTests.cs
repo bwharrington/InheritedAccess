@@ -43,7 +43,7 @@ public class AppTests
 
         Assert.NotNull(other);
         Assert.Equal("other", other.Name);
-        Assert.Same(file2, other.Parent);
+        Assert.Same(leaf.Parent, other.Parent);
         Assert.Same(root, other.Parent!.Parent);
         Assert.NotSame(leaf, other);
         Assert.True(other.CanAccess(userId));

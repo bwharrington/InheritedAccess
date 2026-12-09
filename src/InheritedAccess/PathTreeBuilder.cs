@@ -2,6 +2,8 @@ namespace InheritedAccess
 {
     public class PathTreeBuilder
     {
+        readonly Dictionary<string, Entity> _nodes = new Dictionary<string, Entity>();
+
         public Entity? Root { get; private set; }
 
         public Entity? AddPath(string? path, Guid userId, AccessGrant grant)
@@ -18,19 +20,32 @@ namespace InheritedAccess
                 return null;
             }
 
-            if (Root == null)
-            {
-                Root = new Entity(segments[0], false, null);
-            }
-            else if (Root.Name != segments[0])
+            if (Root != null && Root.Name != segments[0])
             {
                 return null;
             }
 
-            var current = Root;
-            for (var i = 1; i < segments.Length; i++)
+            Entity? current = null;
+            var prefix = "";
+            foreach (var segment in segments)
             {
-                current = current.GetOrAddChild(segments[i]);
+                prefix = prefix.Length == 0 ? segment : prefix + "/" + segment;
+                if (!_nodes.TryGetValue(prefix, out var node))
+                {
+                    node = new Entity(segment, false, current);
+                    _nodes[prefix] = node;
+                }
+
+                current = node;
+                if (Root == null)
+                {
+                    Root = current;
+                }
+            }
+
+            if (current == null)
+            {
+                return null;
             }
 
             current.AddUserGrant(userId, grant);
