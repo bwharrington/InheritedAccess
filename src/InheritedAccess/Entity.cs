@@ -13,11 +13,11 @@ namespace InheritedAccess
         public bool RollUp;
 
 
-        public Entity(string name, bool rollUp = false, Entity? entity = null)
+        public Entity(string name, bool rollUp = false, Entity? parentEntity = null)
         {
             Id = Guid.NewGuid();
             Name = name;
-            Parent = entity ?? null;
+            Parent = parentEntity ?? null;
             RollUp = rollUp;
             _allowedUsers = new Dictionary<Guid, AccessGrant>();
         }
@@ -37,14 +37,25 @@ namespace InheritedAccess
             return Name;
         }
 
-        public void AddUserGrant(Guid userId, AccessGrant grant)
+        public void SetUserGrant(Guid userId, AccessGrant? grant)
         {
-            _allowedUsers[userId] = grant; //Replaces any existing grant for the user
+            var setGrant = grant ?? AccessGrant.Read;
+            _allowedUsers[userId] = setGrant; //Replaces any existing grant for the user
         }
 
         public bool CanAccess(Guid userId)
         {
             return _allowedUsers.ContainsKey(userId);
+        }
+
+        public AccessGrant? GetGrant(Guid userId)
+        {
+            if (_allowedUsers.TryGetValue(userId, out var grant))
+            {
+                return grant;
+            }
+
+            return null; // no grant on this entity for the user
         }
 
         public bool ResolveInheritedAccessIterative(Guid userId)
@@ -84,5 +95,9 @@ namespace InheritedAccess
             return Parent.ResolveInheritedAccessRecursive(userId);        
         }
 
+        public override string ToString()
+        {
+            return $"{Name} (Id: {Id}, Parent: {Parent?.Name ?? "none"}, RollUp: {RollUp})";
+        }
     }
 }

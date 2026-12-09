@@ -1,10 +1,18 @@
 using InheritedAccess;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace InheritedAccess.Tests;
 
 public class NodeTreeTests
 {
+    private readonly ITestOutputHelper _output;
+
+    public NodeTreeTests(ITestOutputHelper output)
+    {
+        _output = output;
+    }
+
     [Fact]
     public void LeafInheritsRootGrant_WhenHoldingNodesInLocals()
     {
@@ -13,7 +21,7 @@ public class NodeTreeTests
         var root = new Entity("root", rollUp: false);
         var folder = new Entity("folder", rollUp: true, root);
         var file = new Entity("file", rollUp: true, folder);
-        root.AddUserGrant(user.Id, AccessGrant.Read);
+        root.SetUserGrant(user.Id, AccessGrant.Read);
 
         // Act: start at the leaf and climb the parents.
         var canAccess = file.ResolveInheritedAccessIterative(user.Id);
@@ -31,7 +39,7 @@ public class NodeTreeTests
         var root = new Entity("root", rollUp: false);
         var folder = new Entity("folder", rollUp: true, root);
         var file = new Entity("file", rollUp: true, folder);
-        root.AddUserGrant(user.Id, AccessGrant.Read);
+        root.SetUserGrant(user.Id, AccessGrant.Read);
 
         var nodesById = new Dictionary<Guid, Entity>
         {
@@ -48,5 +56,59 @@ public class NodeTreeTests
         // Assert: the lookup found the leaf, and it inherits the root grant.
         Assert.True(found);
         Assert.True(canAccess);
+    }
+
+    [Fact]
+    public void LeafInheritsRootGrant_WhenBuildingTreeFromPath()
+    {
+        string fileDirectory = "root/folder/file0/file1/file2";
+        var entityMap = EntityBuilder(fileDirectory);
+        Entity? last = entityMap.Values.LastOrDefault();
+        var hasGrant = last?.CanAccess(last.Id);
+        Assert.True(hasGrant);
+    }
+
+    [Fact]
+    public void LeafHasAccessGrant_WhenBuildingTreeFromPath()
+    {
+        string fileDirectory = "root/folder/";
+        var accessGrant = AccessGrant.Write;
+        var entityMap = EntityBuilder(fileDirectory, accessGrant);
+        
+        Entity? last = entityMap.Values.LastOrDefault();
+        
+        var lastHasAccess = last?.CanAccess(last.Id);
+        var lastHasGrant = last?.GetGrant(last.Id);
+
+        Assert.True(lastHasAccess);
+        Assert.True(lastHasGrant == AccessGrant.Write);
+    }
+
+    private Dictionary<Guid, Entity> EntityBuilder(string fileDirectory, AccessGrant? accessGrant = null)
+    {
+        var directories = new List<string>(fileDirectory.Split('/'));
+        var entityMap = new Dictionary<Guid, Entity>();
+        Entity? parentEntity = null;
+        foreach (string directory in directories)
+        {
+            //Set the parent rollup to true, everyone else false.
+            var rollUp = parentEntity == null ? true : false;
+
+            var currentEntity = new Entity(directory, rollUp: rollUp, parentEntity: parentEntity);
+
+            //Add a default grant
+            var setAccessGrant = accessGrant ?? AccessGrant.Read;
+            currentEntity.SetUserGrant(currentEntity.Id, setAccessGrant);
+
+            entityMap.Add(currentEntity.Id, currentEntity);
+            parentEntity = currentEntity;
+        }
+
+        foreach (var entity in entityMap.Values)
+        {
+            _output.WriteLine(entity.ToString());
+        }
+
+        return entityMap;
     }
 }
