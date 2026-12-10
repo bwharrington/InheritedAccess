@@ -3,23 +3,45 @@ namespace InheritedAccess
 {
     public class Entity
     {
-
         public Guid Id;
         public string Name;
-        public Entity? Parent;
+        public Entity? Parent { get; private set; } //Must use public setter to prevent cycle.
 
         readonly Dictionary<Guid, AccessGrant> _allowedUsers;
 
         public bool RollUp;
 
-
         public Entity(string name, bool rollUp = false, Entity? parentEntity = null)
         {
             Id = Guid.NewGuid();
             Name = name;
-            Parent = parentEntity ?? null;
+            Parent =  parentEntity ?? null; // Safe, no Cycle. A cycle needs this to be an ancestor of its own parent. A brand-new entity has no children
             RollUp = rollUp;
             _allowedUsers = new Dictionary<Guid, AccessGrant>();
+        }
+
+        private bool IsCycle(Entity? parentEntity)
+        {
+            for (var current = parentEntity; current != null; current = current.Parent)
+            {
+                if (current == this)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public void SetParent(Entity? parentEntity)
+        {
+            if(!IsCycle(parentEntity))
+            {
+                Parent = parentEntity;
+            }
+            else
+            {
+                throw new ArgumentException("Parent chain contains a cycle.", nameof(parentEntity));
+            }
         }
 
         public Entity? GetParent()

@@ -62,7 +62,7 @@ public class NodeTreeTests
     public void LeafInheritsRootGrant_WhenBuildingTreeFromPath()
     {
         string fileDirectory = "root/folder/file0/file1/file2";
-        var entityMap = EntityBuilder(fileDirectory);
+        var entityMap = EntityBuilderFromFileTree(fileDirectory);
         Entity? last = entityMap.Values.LastOrDefault();
         var hasGrant = last?.CanAccess(last.Id);
         Assert.True(hasGrant);
@@ -73,7 +73,7 @@ public class NodeTreeTests
     {
         string fileDirectory = "root/folder/";
         var accessGrant = AccessGrant.Write;
-        var entityMap = EntityBuilder(fileDirectory, accessGrant);
+        var entityMap = EntityBuilderFromFileTree(fileDirectory, accessGrant);
         
         Entity? last = entityMap.Values.LastOrDefault();
         
@@ -84,7 +84,24 @@ public class NodeTreeTests
         Assert.True(lastHasGrant == AccessGrant.Write);
     }
 
-    private Dictionary<Guid, Entity> EntityBuilder(string fileDirectory, AccessGrant? accessGrant = null)
+    [Fact]
+    public void SetParent_Throws_WhenParentChainHasCycle()
+    {
+        var item1 = new Entity("Item1");
+        var item2 = new Entity("Item2");
+        var item3 = new Entity("Item3");
+        var item4 = new Entity("Item4");
+
+        item2.SetParent(item1);
+        item3.SetParent(item2);
+        item4.SetParent(item3);
+
+        var ex = Assert.Throws<ArgumentException>(() => item2.SetParent(item4));
+        Assert.Equal("parentEntity", ex.ParamName);
+    }
+
+
+    private Dictionary<Guid, Entity> EntityBuilderFromFileTree(string fileDirectory, AccessGrant? accessGrant = null)
     {
         var directories = new List<string>(fileDirectory.Split('/'));
         var entityMap = new Dictionary<Guid, Entity>();
