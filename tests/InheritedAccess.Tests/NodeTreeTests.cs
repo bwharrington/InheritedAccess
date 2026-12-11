@@ -21,10 +21,10 @@ public class NodeTreeTests
         var root = new Entity("root", rollUp: false);
         var folder = new Entity("folder", rollUp: true, root);
         var file = new Entity("file", rollUp: true, folder);
-        root.SetUserGrant(user.Id, AccessGrant.Read);
+        root.SetUserGrant(user.GetId(), AccessGrant.Read);
 
         // Act: start at the leaf and climb the parents.
-        var canAccess = file.ResolveInheritedAccessIterative(user.Id);
+        var canAccess = file.ResolveInheritedAccessIterative(user.GetId());
 
         // Assert: the grant on root is inherited by the leaf.
         Assert.True(canAccess);
@@ -39,19 +39,19 @@ public class NodeTreeTests
         var root = new Entity("root", rollUp: false);
         var folder = new Entity("folder", rollUp: true, root);
         var file = new Entity("file", rollUp: true, folder);
-        root.SetUserGrant(user.Id, AccessGrant.Read);
+        root.SetUserGrant(user.GetId(), AccessGrant.Read);
 
         var nodesById = new Dictionary<Guid, Entity>
         {
-            [root.Id] = root,
-            [folder.Id] = folder,
-            [file.Id] = file,
+            [root.GetId()] = root,
+            [folder.GetId()] = folder,
+            [file.GetId()] = file,
         };
-        var requestedEntityId = file.Id;
+        var requestedEntityId = file.GetId();
 
         // Act: O(1) lookup to find the starting node, then O(d) climb up the parents.
         var found = nodesById.TryGetValue(requestedEntityId, out var start);
-        var canAccess = found && start!.ResolveInheritedAccessIterative(user.Id);
+        var canAccess = found && start!.ResolveInheritedAccessIterative(user.GetId());
 
         // Assert: the lookup found the leaf, and it inherits the root grant.
         Assert.True(found);
@@ -64,7 +64,7 @@ public class NodeTreeTests
         string fileDirectory = "root/folder/file0/file1/file2";
         var entityMap = EntityBuilderFromFileTree(fileDirectory);
         Entity? last = entityMap.Values.LastOrDefault();
-        var hasGrant = last?.CanAccess(last.Id);
+        var hasGrant = last?.CanAccess(last.GetId());
         Assert.True(hasGrant);
     }
 
@@ -77,8 +77,8 @@ public class NodeTreeTests
         
         Entity? last = entityMap.Values.LastOrDefault();
         
-        var lastHasAccess = last?.CanAccess(last.Id);
-        var lastHasGrant = last?.GetGrant(last.Id);
+        var lastHasAccess = last?.CanAccess(last.GetId());
+        var lastHasGrant = last?.GetGrant(last.GetId());
 
         Assert.True(lastHasAccess);
         Assert.True(lastHasGrant == AccessGrant.Write);
@@ -106,7 +106,7 @@ public class NodeTreeTests
         var item1 = new Entity("Item1");
         var user1 = new User("Bryan");
 
-        var grant = item1.GetGrant(user1.Id);
+        var grant = item1.GetGrant(user1.GetId());
         Assert.Null(grant);
     }
 
@@ -126,7 +126,7 @@ public class NodeTreeTests
         var grant = AccessGrant.Read;
         
         var item1 = new Entity("Item1");
-        item1.SetUserGrant(user1.Id, grant);
+        item1.SetUserGrant(user1.GetId(), grant);
         
 
         var item2 = new Entity("Item2");
@@ -143,8 +143,8 @@ public class NodeTreeTests
         item3.SetRollUp(true);
         item4.SetRollUp(true);
 
-        Assert.False(item4.ResolveInheritedAccessIterative(user1.Id));
-        Assert.False(item4.ResolveInheritedAccessRecursive(user1.Id));
+        Assert.False(item4.ResolveInheritedAccessIterative(user1.GetId()));
+        Assert.False(item4.ResolveInheritedAccessRecursive(user1.GetId()));
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public class NodeTreeTests
         var grant = AccessGrant.Read;
         
         var item1 = new Entity("Item1");
-        item1.SetUserGrant(user1.Id, grant);
+        item1.SetUserGrant(user1.GetId(), grant);
         
 
         var item2 = new Entity("Item2");
@@ -171,12 +171,12 @@ public class NodeTreeTests
         item3.SetRollUp(true);
         item4.SetRollUp(true);
 
-        Assert.True(item4.ResolveInheritedAccessIterative(user1.Id));
-        Assert.True(item4.ResolveInheritedAccessRecursive(user1.Id));
+        Assert.True(item4.ResolveInheritedAccessIterative(user1.GetId()));
+        Assert.True(item4.ResolveInheritedAccessRecursive(user1.GetId()));
     }
 
     [Fact]
-    public void UserGrants_Should_Note_Overwrite()
+    public void UserGrants_Should_Not_Overwrite()
     {
         var user1 = new User("user1");
         var user2 = new User("user2");
@@ -186,14 +186,14 @@ public class NodeTreeTests
         var write = AccessGrant.Write;
         var admin = AccessGrant.Admin;
 
-        root.SetUserGrant(user1.Id, read);
-        root.SetUserGrant(user2.Id, write);
+        root.SetUserGrant(user1.GetId(), read);
+        root.SetUserGrant(user2.GetId(), write);
 
-        Assert.Equal(root.GetGrant(user1.Id), read);
-        Assert.Equal(root.GetGrant(user2.Id), write);
+        Assert.Equal(root.GetGrant(user1.GetId()), read);
+        Assert.Equal(root.GetGrant(user2.GetId()), write);
 
-        root.SetUserGrant(user2.Id, admin);
-        Assert.Equal(root.GetGrant(user2.Id), admin);
+        root.SetUserGrant(user2.GetId(), admin);
+        Assert.Equal(root.GetGrant(user2.GetId()), admin);
     }
 
     [Fact]
@@ -202,20 +202,20 @@ public class NodeTreeTests
         var user1 = new User("user1");
         var root = new Entity("root", rollUp: false);
 
-        root.SetUserGrant(user1.Id, null);
+        root.SetUserGrant(user1.GetId(), null);
 
-        Assert.Equal(root.GetGrant(user1.Id), AccessGrant.Read);
+        Assert.Equal(root.GetGrant(user1.GetId()), AccessGrant.Read);
     }
 
     [Fact]
     public void User_In_Group_Can_Access()
     {
         var user1 = new User("user1");
-        var group1 = new Group("root", new HashSet<Guid> { user1.Id });
+        var group1 = new Group("root", new HashSet<Guid> { user1.GetId() });
         var root = new Entity("root", rollUp: false);
         root.AddGroup(group1);
 
-        Assert.True(root.HasDirectAccess(user1.Id));
+        Assert.True(root.HasDirectAccess(user1.GetId()));
     }
 
 
@@ -233,9 +233,9 @@ public class NodeTreeTests
 
             //Add a default grant
             var setAccessGrant = accessGrant ?? AccessGrant.Read;
-            currentEntity.SetUserGrant(currentEntity.Id, setAccessGrant);
+            currentEntity.SetUserGrant(currentEntity.GetId(), setAccessGrant);
 
-            entityMap.Add(currentEntity.Id, currentEntity);
+            entityMap.Add(currentEntity.GetId(), currentEntity);
             parentEntity = currentEntity;
         }
 

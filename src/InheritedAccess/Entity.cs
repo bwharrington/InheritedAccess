@@ -3,28 +3,53 @@ namespace InheritedAccess
 {
     public class Entity
     {
-        public Guid Id;
-        public string Name;
-        public Entity? Parent { get; private set; } //Must use public setter to prevent cycle.
 
-        readonly Dictionary<Guid, AccessGrant> _allowedUsers;
-        readonly Dictionary<Guid, Group> _allowedGroups;
+        private readonly Guid _id;
+        private readonly string _name;
+        private Entity? _parent; // Only SetParent changes this, so cycles are always checked.
+        private bool _rollUp;
 
-        public bool RollUp;
+        private readonly Dictionary<Guid, AccessGrant> _allowedUsers;
+        private readonly Dictionary<Guid, Group> _allowedGroups;
 
         public Entity(string name, bool rollUp = false, Entity? parentEntity = null)
         {
-            Id = Guid.NewGuid();
-            Name = name;
-            Parent =  parentEntity ?? null; // Safe, no Cycle. A cycle needs this to be an ancestor of its own parent. A brand-new entity has no children
-            RollUp = rollUp;
+            _id = Guid.NewGuid();
+            _name = name;
+            _parent = parentEntity; // Safe, no cycle: a cycle needs this to be an ancestor of its own parent, and a brand-new entity has no children.
+            _rollUp = rollUp;
             _allowedUsers = new Dictionary<Guid, AccessGrant>();
             _allowedGroups = new Dictionary<Guid, Group>();
         }
 
+        public Guid GetId()
+        {
+            return _id;
+        }
+
+        public string GetName()
+        {
+            return _name;
+        }
+
+        public Entity? GetParent()
+        {
+            return _parent;
+        }
+
+        public void SetParent(Entity? parentEntity)
+        {
+            if (IsCycle(parentEntity))
+            {
+                throw new ArgumentException("Parent chain contains a cycle.", nameof(parentEntity));
+            }
+
+            _parent = parentEntity;
+        }
+
         private bool IsCycle(Entity? parentEntity)
         {
-            for (var current = parentEntity; current != null; current = current.Parent)
+            for (var current = parentEntity; current != null; current = current._parent)
             {
                 if (current == this)
                 {
@@ -34,58 +59,20 @@ namespace InheritedAccess
             return false;
         }
 
-        public void SetParent(Entity? parentEntity)
+        public bool GetRollUp()
         {
-            if(!IsCycle(parentEntity))
-            {
-                Parent = parentEntity;
-            }
-            else
-            {
-                throw new ArgumentException("Parent chain contains a cycle.", nameof(parentEntity));
-            }
-        }
-
-        public Entity? GetParent()
-        {
-            return Parent;
-        }
-
-        public Guid GetId()
-        {
-            return Id;
-        }
-
-        public string GetName()
-        {
-            return Name;
+            return _rollUp;
         }
 
         public void SetRollUp(bool rollUp)
         {
-            RollUp = rollUp;
-        }
-
-        public bool GetRollUp()
-        {
-            return RollUp;
+            _rollUp = rollUp;
         }
 
         public void SetUserGrant(Guid userId, AccessGrant? grant)
         {
             var setGrant = grant ?? AccessGrant.Read;
-            _allowedUsers[userId] = setGrant; //Replaces any existing grant for the user
-        }
-
-        public bool CanAccess(Guid userId)
-        {
-            return _allowedUsers.ContainsKey(userId);
-        }
-
-        public bool CanAccessFromGroup(Guid groupId, Guid userId)
-        {
-            var group = _allowedGroups[groupId];
-            return group.UserInGroup(userId);
+            _allowedUsers[userId] = setGrant; // Replaces any existing grant for the user
         }
 
         public AccessGrant? GetGrant(Guid userId)
@@ -95,12 +82,17 @@ namespace InheritedAccess
                 return grant;
             }
 
-            return null; // no grant on this entity for the user
+            return null; // No grant on this entity for the user
+        }
+
+        public bool CanAccess(Guid userId)
+        {
+            return _allowedUsers.ContainsKey(userId);
         }
 
         public void AddGroup(Group group)
         {
-            _allowedGroups[group.Id] = group;
+            _allowedGroups[group.GetId()] = group;
         }
 
         public void RemoveGroup(Guid groupId)
@@ -108,27 +100,35 @@ namespace InheritedAccess
             _allowedGroups.Remove(groupId);
         }
 
+        public bool CanAccessFromGroup(Guid groupId, Guid userId)
+        {
+            return _allowedGroups.TryGetValue(groupId, out var group)
+                && group.UserInGroup(userId);
+        }
+
         public bool HasDirectAccess(Guid userId)
         {
-            return _allowedUsers.ContainsKey(userId) || _allowedGroups.Values.Any(g => g.UserInGroup(userId));
+            return _allowedUsers.ContainsKey(userId)
+                || _allowedGroups.Values.Any(group => group.UserInGroup(userId));
         }
 
         public bool ResolveInheritedAccessIterative(Guid userId)
         {
             var current = this;
-            while(current != null)
+            while (current != null)
             {
-                if(current.HasDirectAccess(userId))
+                if (current.HasDirectAccess(userId))
                 {
                     return true;
                 }
-                //Stop if rollUp is false at the current node
-                if (!current.RollUp)
+
+                // Stop if rollUp is false at the current node
+                if (!current._rollUp)
                 {
                     break;
                 }
 
-                current = current.Parent;
+                current = current._parent;
             }
 
             return false;
@@ -141,18 +141,18 @@ namespace InheritedAccess
                 return true;
             }
 
-            //Stop if rollUp is false at the current node
-            if (!RollUp || Parent == null)
+            // Stop if rollUp is false at the current node
+            if (!_rollUp || _parent == null)
             {
                 return false;
             }
 
-            return Parent.ResolveInheritedAccessRecursive(userId);        
+            return _parent.ResolveInheritedAccessRecursive(userId);
         }
 
         public override string ToString()
         {
-            return $"{Name} (Id: {Id}, Parent: {Parent?.Name ?? "none"}, RollUp: {RollUp})";
+            return $"{_name} (Id: {_id}, Parent: {_parent?._name ?? "none"}, RollUp: {_rollUp})";
         }
     }
 }

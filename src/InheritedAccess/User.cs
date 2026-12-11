@@ -1,15 +1,24 @@
 namespace InheritedAccess
 {
-
     public class User
     {
-        public Guid Id;
-        public string Name;
+        private readonly Guid _id;
+        private readonly string _name;
 
         public User(string name)
         {
-            Id = Guid.NewGuid();
-            Name = name;
+            _id = Guid.NewGuid();
+            _name = name;
+        }
+
+        public Guid GetId()
+        {
+            return _id;
+        }
+
+        public string GetName()
+        {
+            return _name;
         }
     }
 }

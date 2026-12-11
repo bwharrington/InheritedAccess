@@ -1,48 +1,56 @@
 namespace InheritedAccess
 {
-
     public class Group
     {
-        public Guid Id;
-        public string Name;
-
-        public HashSet<Guid> UserIds;
+        private readonly Guid _id;
+        private readonly string _name;
+        private readonly HashSet<Guid> _userIds;
 
         public Group(string name, HashSet<Guid>? userIds)
         {
-            Id = Guid.NewGuid();
-            Name = name;
-            UserIds = new HashSet<Guid>();
+            _id = Guid.NewGuid();
+            _name = name;
+            _userIds = new HashSet<Guid>();
 
             if (userIds != null)
             {
-                UserIds.UnionWith(userIds);
+                _userIds.UnionWith(userIds);
             }
         }
 
-        public void AddUser(Guid userID)
+        public Guid GetId()
         {
-            UserIds.Add(userID);
+            return _id;
+        }
+
+        public string GetName()
+        {
+            return _name;
+        }
+
+        public void AddUser(Guid userId)
+        {
+            _userIds.Add(userId);
         }
 
         public void AddUsers(HashSet<Guid> userIds)
         {
-            UserIds.UnionWith(userIds);
+            _userIds.UnionWith(userIds);
         }
 
-        public void RemoveUser(Guid userID)
+        public void RemoveUser(Guid userId)
         {
-            UserIds.Remove(userID);
+            _userIds.Remove(userId);
         }
 
         public void RemoveUsers(HashSet<Guid> userIdsToRemove)
         {
-            UserIds.ExceptWith(userIdsToRemove);
+            _userIds.ExceptWith(userIdsToRemove);
         }
 
-        public bool UserInGroup(Guid UserId)
+        public bool UserInGroup(Guid userId)
         {
-            return UserIds.Contains(UserId);
+            return _userIds.Contains(userId);
         }
     }
 }
