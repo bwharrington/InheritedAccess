@@ -59,6 +59,16 @@ namespace InheritedAccess
             return Name;
         }
 
+        public void SetRollUp(bool rollUp)
+        {
+            RollUp = rollUp;
+        }
+
+        public bool GetRollUp()
+        {
+            return RollUp;
+        }
+
         public void SetUserGrant(Guid userId, AccessGrant? grant)
         {
             var setGrant = grant ?? AccessGrant.Read;

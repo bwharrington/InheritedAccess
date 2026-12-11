@@ -100,6 +100,81 @@ public class NodeTreeTests
         Assert.Equal("parentEntity", ex.ParamName);
     }
 
+    [Fact]
+    public void GetGrant_Returns_null_WhenNoGrantExist()
+    {
+        var item1 = new Entity("Item1");
+        var user1 = new User("Bryan");
+
+        var grant = item1.GetGrant(user1.Id);
+        Assert.Null(grant);
+    }
+
+    [Fact]
+    public void SetParent_Throws_WhenEntityIsItsOwnParent()
+    {
+        var item1 = new Entity("Item1");
+
+        var ex = Assert.Throws<ArgumentException>(() => item1.SetParent(item1));
+        Assert.Equal("parentEntity", ex.ParamName);
+    }
+
+    [Fact]
+    public void Inheritance_Stops_when_is_rollup_is_false()
+    {
+        var user1 = new User("User1");
+        var grant = AccessGrant.Read;
+        
+        var item1 = new Entity("Item1");
+        item1.SetUserGrant(user1.Id, grant);
+        
+
+        var item2 = new Entity("Item2");
+        item2.SetParent(item1);
+
+        var item3 = new Entity("Item3");
+        item3.SetParent(item2);
+
+        var item4 = new Entity("Item4");
+        item4.SetParent(item3);
+
+        item1.SetRollUp(true);        
+        item2.SetRollUp(false);        
+        item3.SetRollUp(true);
+        item4.SetRollUp(true);
+
+        Assert.False(item4.ResolveInheritedAccessIterative(user1.Id));
+        Assert.False(item4.ResolveInheritedAccessRecursive(user1.Id));
+    }
+
+    [Fact]
+    public void Inheritance_Continues_when_rollup_is_true()
+    {
+        var user1 = new User("User1");
+        var grant = AccessGrant.Read;
+        
+        var item1 = new Entity("Item1");
+        item1.SetUserGrant(user1.Id, grant);
+        
+
+        var item2 = new Entity("Item2");
+        item2.SetParent(item1);
+
+        var item3 = new Entity("Item3");
+        item3.SetParent(item2);
+
+        var item4 = new Entity("Item4");
+        item4.SetParent(item3);
+
+        item1.SetRollUp(true);
+        item2.SetRollUp(true);
+        item3.SetRollUp(true);
+        item4.SetRollUp(true);
+
+        Assert.True(item4.ResolveInheritedAccessIterative(user1.Id));
+        Assert.True(item4.ResolveInheritedAccessRecursive(user1.Id));
+    }
+
 
     private Dictionary<Guid, Entity> EntityBuilderFromFileTree(string fileDirectory, AccessGrant? accessGrant = null)
     {
