@@ -207,6 +207,17 @@ public class NodeTreeTests
         Assert.Equal(root.GetGrant(user1.Id), AccessGrant.Read);
     }
 
+    [Fact]
+    public void User_In_Group_Can_Access()
+    {
+        var user1 = new User("user1");
+        var group1 = new Group("root", new HashSet<Guid> { user1.Id });
+        var root = new Entity("root", rollUp: false);
+        root.AddGroup(group1);
+
+        Assert.True(root.HasDirectAccess(user1.Id));
+    }
+
 
     private Dictionary<Guid, Entity> EntityBuilderFromFileTree(string fileDirectory, AccessGrant? accessGrant = null)
     {

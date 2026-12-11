@@ -8,6 +8,7 @@ namespace InheritedAccess
         public Entity? Parent { get; private set; } //Must use public setter to prevent cycle.
 
         readonly Dictionary<Guid, AccessGrant> _allowedUsers;
+        readonly Dictionary<Guid, Group> _allowedGroups;
 
         public bool RollUp;
 
@@ -18,6 +19,7 @@ namespace InheritedAccess
             Parent =  parentEntity ?? null; // Safe, no Cycle. A cycle needs this to be an ancestor of its own parent. A brand-new entity has no children
             RollUp = rollUp;
             _allowedUsers = new Dictionary<Guid, AccessGrant>();
+            _allowedGroups = new Dictionary<Guid, Group>();
         }
 
         private bool IsCycle(Entity? parentEntity)
@@ -80,6 +82,12 @@ namespace InheritedAccess
             return _allowedUsers.ContainsKey(userId);
         }
 
+        public bool CanAccessFromGroup(Guid groupId, Guid userId)
+        {
+            var group = _allowedGroups[groupId];
+            return group.UserInGroup(userId);
+        }
+
         public AccessGrant? GetGrant(Guid userId)
         {
             if (_allowedUsers.TryGetValue(userId, out var grant))
@@ -90,12 +98,27 @@ namespace InheritedAccess
             return null; // no grant on this entity for the user
         }
 
+        public void AddGroup(Group group)
+        {
+            _allowedGroups[group.Id] = group;
+        }
+
+        public void RemoveGroup(Guid groupId)
+        {
+            _allowedGroups.Remove(groupId);
+        }
+
+        public bool HasDirectAccess(Guid userId)
+        {
+            return _allowedUsers.ContainsKey(userId) || _allowedGroups.Values.Any(g => g.UserInGroup(userId));
+        }
+
         public bool ResolveInheritedAccessIterative(Guid userId)
         {
             var current = this;
             while(current != null)
             {
-                if(current._allowedUsers.ContainsKey(userId))
+                if(current.HasDirectAccess(userId))
                 {
                     return true;
                 }
@@ -113,7 +136,7 @@ namespace InheritedAccess
 
         public bool ResolveInheritedAccessRecursive(Guid userId)
         {
-            if (_allowedUsers.ContainsKey(userId))
+            if (HasDirectAccess(userId))
             {
                 return true;
             }
