@@ -175,6 +175,38 @@ public class NodeTreeTests
         Assert.True(item4.ResolveInheritedAccessRecursive(user1.Id));
     }
 
+    [Fact]
+    public void UserGrants_Should_Note_Overwrite()
+    {
+        var user1 = new User("user1");
+        var user2 = new User("user2");
+        var root = new Entity("root", rollUp: false);
+
+        var read = AccessGrant.Read;
+        var write = AccessGrant.Write;
+        var admin = AccessGrant.Admin;
+
+        root.SetUserGrant(user1.Id, read);
+        root.SetUserGrant(user2.Id, write);
+
+        Assert.Equal(root.GetGrant(user1.Id), read);
+        Assert.Equal(root.GetGrant(user2.Id), write);
+
+        root.SetUserGrant(user2.Id, admin);
+        Assert.Equal(root.GetGrant(user2.Id), admin);
+    }
+
+    [Fact]
+    public void Null_Grant_Is_Read()
+    {
+        var user1 = new User("user1");
+        var root = new Entity("root", rollUp: false);
+
+        root.SetUserGrant(user1.Id, null);
+
+        Assert.Equal(root.GetGrant(user1.Id), AccessGrant.Read);
+    }
+
 
     private Dictionary<Guid, Entity> EntityBuilderFromFileTree(string fileDirectory, AccessGrant? accessGrant = null)
     {
