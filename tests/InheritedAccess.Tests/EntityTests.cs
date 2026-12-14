@@ -4,11 +4,11 @@ using Xunit.Abstractions;
 
 namespace InheritedAccess.Tests;
 
-public class NodeTreeTests
+public class EntityTests
 {
     private readonly ITestOutputHelper _output;
 
-    public NodeTreeTests(ITestOutputHelper output)
+    public EntityTests(ITestOutputHelper output)
     {
         _output = output;
     }
