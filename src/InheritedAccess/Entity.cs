@@ -9,6 +9,8 @@ namespace InheritedAccess
         private Entity? _parent; // Only SetParent changes this, so cycles are always checked.
         private bool _rollUp;
 
+        private readonly HashSet<Entity> _children;
+
         private readonly Dictionary<Guid, AccessGrant> _allowedUsers;
         private readonly Dictionary<Guid, Group> _allowedGroups;
 
@@ -18,6 +20,7 @@ namespace InheritedAccess
             _name = name;
             _parent = parentEntity; // Safe, no cycle: a cycle needs this to be an ancestor of its own parent, and a brand-new entity has no children.
             _rollUp = rollUp;
+            _children = new HashSet<Entity>();
             _allowedUsers = new Dictionary<Guid, AccessGrant>();
             _allowedGroups = new Dictionary<Guid, Group>();
         }
@@ -58,6 +61,7 @@ namespace InheritedAccess
             }
             return false;
         }
+
 
         public bool GetRollUp()
         {
@@ -148,6 +152,80 @@ namespace InheritedAccess
             }
 
             return _parent.ResolveInheritedAccessRecursive(userId);
+        }
+
+        public void AddChild(Entity child)
+        {
+            //Duplicates?
+            _children.Add(child);
+        }
+
+        public void RemoveChild(Entity child)
+        {
+            _children.Remove(child);
+        }
+        
+        public bool AnyChildCanAccess(Guid userId)
+        {
+            if (HasDirectAccess(userId))
+            {
+                return true;
+            }
+            foreach (var child in _children)
+            {
+                if (child.AnyChildCanAccess(userId))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public List<Entity> CollectAccessible(Guid userId)
+        {
+            var found = new List<Entity>();
+            Collect(userId, inheritedAccess: false, found);
+            return found;
+        }
+
+        private void Collect(Guid userId, bool inheritedAccess, List<Entity> found)
+        {
+            bool canAccess = HasDirectAccess(userId) || (_rollUp && inheritedAccess);
+
+            if (canAccess)
+            {
+                found.Add(this);
+            }
+
+            foreach (var child in _children)
+            {
+                child.Collect(userId, canAccess, found);
+            }
+        }
+
+        public List<Entity> CollectAccessibleIterative(Guid userId)
+        {
+            var found = new List<Entity>();
+            var stack = new Stack<(Entity node, bool inheritedAccess)>();
+            stack.Push((this, false));
+
+            while (stack.Count > 0)
+            {
+                var (node, inheritedAccess) = stack.Pop();
+                bool canAccess = node.HasDirectAccess(userId) || (node._rollUp && inheritedAccess);
+
+                if (canAccess)
+                {
+                    found.Add(node);
+                }
+
+                foreach (var child in node._children)
+                {
+                    stack.Push((child, canAccess));
+                }
+            }
+
+            return found;
         }
 
         public override string ToString()
